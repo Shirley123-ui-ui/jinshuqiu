@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>带电金属球与带电金属圆柱体电场3D演示</title>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #0c2461, #1e3799);
+            color: #fff;
+            overflow: hidden;
+            height: 100vh;
+        }
+        #container { display: flex; height: 100vh; }
+        #sidebar {
+            width: 380px;
+            background: rgba(25, 42, 86, 0.95);
+            padding: 25px;
+            overflow-y: auto;
+            border-right: 3px solid #3498db;
+        }
+        #title {
+            color: #3498db;
+            font-size: 1.8em;
+            margin-bottom: 10px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #2980b9;
+            text-align: center;
+        }
+        #subtitle {
+            text-align: center;
+            color: #bdc3c7;
+            margin-bottom: 25px;
+            font-size: 0.95em;
+        }
+        .section {
+            background: rgba(41, 128, 185, 0.15);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 25px;
+            border-left: 4px solid #3498db;
+        }
+        .section-title {
+            color: #2ecc71;
+            font-size: 1.3em;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+        }
+        .section-title::before {
+            content: '▶';
+            margin-right: 10px;
+            font-size: 0.8em;
+        }
+        select, button {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            background: #2c3e50;
+            color: white;
+            border: 2px solid #3498db;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        button.primary { background: linear-gradient(135deg, #3498db, #2980b9); font-weight: bold; }
+        button.secondary { background: linear-gradient(135deg, #2ecc71, #27ae60); }
+        .control-group { margin-bottom: 15px; }
+        .control-label {
+            display: block;
+            color: #ecf0f1;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+        .charge-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        input[type="range"] {
+            flex: 1;
+            height: 8px;
+            background: #34495e;
+            border-radius: 4px;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        /* 正电荷滑块样式 */
+        input[type="range"].positive-range::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 22px;
+            height: 22px;
+            background: #e74c3c; /* 红色代表正电荷 */
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(231, 76, 60, 0.8);
+        }
+        /* 负电荷滑块样式 */
+        input[type="range"].negative-range::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 22px;
+            height: 22px;
+            background: #3498db; /* 蓝色代表负电荷 */
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(52, 152, 219, 0.8);
+        }
+        /* 零电荷滑块样式 */
+        input[type="range"].zero-range::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 22px;
+            height: 22px;
+            background: #95a5a6; /* 灰色代表零电荷 */
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(149, 165, 166, 0.8);
+        }
+        .value-display {
+            min-width: 80px;
+            background: rgba(52, 152, 219, 0.2);
+            padding: 6px 12px;
+            border-radius: 6px;
+            text-align: center;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+        }
+        .pos-value { color: #e74c3c; } /* 正值显示红色 */
+        .neg-value { color: #3498db; } /* 负值显示蓝色 */
+        .zero-value { color: #95a5a6; } /* 零值显示灰色 */
+        #visualization { flex: 1; position: relative; overflow: hidden; }
+        #canvas-container { width: 100%; height: 100%; }
+        .data-panel {
+            background: rgba(44, 62, 80, 0.9);
+            border-radius: 10px;
+            padding: 18px;
+            margin-top: 20px;
+            border: 2px solid #2ecc71;
+        }
+        .data-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 10px 0;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .data-label { color: #bdc3c7; }
+        .data-value {
+            color: #f1c40f;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+        }
+        .gauss-proof {
+            font-family: 'Cambria Math', serif;
+            font-size: 1em;
+            text-align: center;
+            margin: 10px 0;
+            padding: 10px;
+            background: rgba(231, 76, 60, 0.1);
+            border-radius: 5px;
+            border-left: 3px solid #e74c3c;
+        }
+        .legend {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 20px;
+            font-size: 0.85em;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+        }
+        .legend-color {
+            width: 15px;
+            height: 15px;
+            margin-right: 8px;
+            border-radius: 3px;
+        }
+        #loading {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 1.5em;
+            color: #3498db;
+        }
+        #instructions {
+            position: absolute;
+            bottom: 20px; left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.7);
+            padding: 12px 20px;
+            border-radius: 10px;
+            font-size: 0.9em;
+            z-index: 50;
+        }
+        .warning {
+            color: #ff9800;
+            font-size: 0.85em;
+            margin-top: 5px;
+            padding: 5px;
+            background: rgba(255, 152, 0, 0.1);
+            border-radius: 4px;
+            border-left: 3px solid #ff9800;
+        }
+        .info {
+            color: #4CAF50;
+            font-size: 0.85em;
+            margin-top: 5px;
+            padding: 5px;
+            background: rgba(76, 175, 80, 0.1);
+            border-radius: 4px;
+            border-left: 3px solid #4CAF50;
+        }
+        .special-info {
+            color: #9b59b6;
+            font-size: 0.85em;
+            margin-top: 5px;
+            padding: 5px;
+            background: rgba(155, 89, 182, 0.1);
+            border-radius: 4px;
+            border-left: 3px solid #9b59b6;
+        }
+        .metal-info {
+            color: #FFD700;
+            font-size: 0.85em;
+            margin-top: 5px;
+            padding: 5px;
+            background: rgba(255, 215, 0, 0.1);
+            border-radius: 4px;
+            border-left: 3px solid #FFD700;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="sidebar">
+            <h1 id="title">⚡ 带电金属球与金属圆柱体电场3D演示</h1>
+            <div id="subtitle">静电平衡状态：实心金属内部电场为零</div>
+
+            <div class="section">
+                <h2 class="section-title">🔌 选择带电体类型</h2>
+                <select id="chargeType">
+                    <option value="metalSphere">带电金属球</option>
+                    <option value="metalCylinder">带电金属圆柱体</option>
+                </select>
+                <button class="primary" id="resetView">🔄 重置视图</button>
+                <button class="secondary" id="toggleFieldLines">电场线: <span id="fieldLineStatus">显示</span></button>
+                <button class="secondary" id="toggleGaussian">高斯面: <span id="gaussianStatus">显示</span></button>
+            </div>
+
+            <div class="section">
+                <h2 class="section-title">🎚️ 电荷参数调节 (可正可负)</h2>
+
+                <!-- 金属球参数控制 -->
+                <div class="control-group" id="metalSphereControls">
+                    <div class="control-label">
+                        <span class="charge-indicator" id="QMetalSphereIndicator" style="background:#e74c3c"></span>
+                        金属球电荷量 Q (×10⁻⁹ C)
+                    </div>
+                    <div class="slider-container">
+                        <input type="range" id="QMetalSphereSlider" class="positive-range" min="-3" max="3" step="0.1" value="1">
+                        <span class="value-display">
+                            <span id="QMetalSphereValue" class="pos-value">+1.0</span>
+                        </span>
+                    </div>
+                    <div class="control-label">金属球半径 R (m)</div>
+                    <div class="slider-container">
+                        <input type="range" id="metalSphereRSlider" min="0.3" max="2" step="0.1" value="1">
+                        <span class="value-display" id="metalSphereRValue">1.0</span>
+                    </div>
+                    <div class="control-label">高斯面半径 (m)</div>
+                    <div class="slider-container">
+                        <input type="range" id="gaussMetalSphereSlider" min="0.1" max="4" step="0.1" value="2">
+                        <span class="value-display" id="gaussMetalSphereValue">2.0</span>
+                    </div>
+                    <div class="metal-info">
+                        ⚡ 金属球：静电平衡时电荷只分布在表面<br>
+                        📊 金属球内部电场为零，高斯面在内部时电通量为零
+                    </div>
+                </div>
+
+                <!-- 金属圆柱体参数控制 -->
+                <div class="control-group" id="metalCylinderControls" style="display:none;">
+                    <div class="control-label">
+                        <span class="charge-indicator" id="lambdaMetalCylinderIndicator" style="background:#e74c3c"></span>
+                        金属圆柱体线电荷密度 λ (×10⁻⁹ C/m)
+                    </div>
+                    <div class="slider-container">
+                        <input type="range" id="lambdaMetalCylinderSlider" class="positive-range" min="-2" max="2" step="0.1" value="1">
+                        <span class="value-display">
+                            <span id="lambdaMetalCylinderValue" class="pos-value">+1.0</span>
+                        </span>
+                    </div>
+                    <div class="control-label">金属圆柱体半径 (m)</div>
+                    <div class="slider-container">
+                        <input type="range" id="metalCylinderRSlider" min="0.2" max="1.5" step="0.1" value="0.5">
+                        <span class="value-display" id="metalCylinderRValue">0.5</span>
+                    </div>
+                    <div class="control-label">高斯面半径 (m)</div>
+                    <div class="slider-container">
+                        <input type="range" id="gaussMetalCylinderSlider" min="0.1" max="3" step="0.1" value="1.5">
+                        <span class="value-display" id="gaussMetalCylinderValue">1.5</span>
+                    </div>
+                    <div class="metal-info">
+                        ⚡ 金属圆柱体：静电平衡时电荷只分布在表面<br>
+                        📊 金属圆柱体内部电场为零，高斯面在内部时电通量为零
+                    </div>
+                </div>
+            </div>
+
+            <div class="data-panel">
+                <h2 class="section-title">📊 高斯定理验证</h2>
+                <div id="fluxStatus" class="info" style="display:none;">
+                    ⚡ 高斯面位于带电体内部，从外部视角可见内部高斯面
+                </div>
+                <div id="metalInfo" class="metal-info" style="display:block;">
+                    ⚡ 金属导体：静电平衡时电荷只分布在表面，内部电场为零
+                </div>
+                <div class="data-row">
+                    <span class="data-label">∮<sub>S</sub> <b>E</b> · d<b>S</b> :</span>
+                    <span class="data-value" id="fluxValue">0</span>
+                </div>
+                <div class="data-row">
+                    <span class="data-label">Q_enc / ε₀ :</span>
+                    <span class="data-value" id="theoryValue">0</span>
+                </div>
+                <div id="gaussProofDisplay" class="gauss-proof">
+                    公式将在此显示
+                </div>
+                <div id="fieldDistribution" class="info" style="display:block; margin-top:10px;">
+                    带电金属球：内部 E = 0，外部 E ∝ 1/r²<br>
+                    带电金属圆柱体：内部 E = 0，外部 E ∝ 1/r
+                </div>
+            </div>
+
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-color" style="background:#e74c3c"></div>
+                    <span>正电荷</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background:#3498db"></div>
+                    <span>负电荷</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background:#f1c40f"></div>
+                    <span>正电场线</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background:#9b59b6"></div>
+                    <span>负电场线</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background:#ffffff"></div>
+                    <span>负电场线箭头</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background:#FFD700"></div>
+                    <span>金属带电体</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background:#00ff00"></div>
+                    <span>外部高斯面</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background:#ffff00"></div>
+                    <span>内部高斯面</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="visualization">
+            <div id="canvas-container"></div>
+            <div id="loading">正在初始化3D场景...</div>
+            <div id="instructions">🖱️ 鼠标操作：左键旋转 · 右键平移 · 滚轮缩放</div>
+        </div>
+    </div>
+
+    <script>
+        // ========== 物理常量 ==========
+        const EPSILON0 = 8.854187817e-12;
+
+        // ========== 全局变量 ==========
+        let scene, camera, renderer, controls;
+        let chargeObject = null, gaussianSurface = null;
+        let fieldLineTubes = [];
+        let fieldLineArrows = []; // 存储电场线方向箭头
+        let currentChargeType = 'metalSphere';
+        let showGaussian = true, showFieldLines = true;
+        let params = {
+            metalSphere: { Q: 1e-9, R: 1.0, gaussR: 2.0 },
+            metalCylinder: { lambda: 1e-9, R: 0.5, gaussR: 1.5 }
+        };
+
+        // ========== 辅助函数：更新滑块颜色和显示 ==========
+        function updateSliderStyle(sliderId, value, indicatorId) {
+            const slider = document.getElementById(sliderId);
+            const indicator = document.getElementById(indicatorId);
+            
+            if (Math.abs(value) < 0.05) { // 接近零
+                slider.className = 'zero-range';
+                if(indicator) indicator.style.backgroundColor = '#95a5a6';
+            } else if (value > 0) { // 正值
+                slider.className = 'positive-range';
+                if(indicator) indicator.style.backgroundColor = '#e74c3c';
+            } else { // 负值
+                slider.className = 'negative-range';
+                if(indicator) indicator.style.backgroundColor = '#3498db';
+            }
+        }
+
+        // ========== 辅助函数：更新数值显示 ==========
+        function updateValueDisplay(elementId, value, unit = '') {
+            const element = document.getElementById(elementId);
+            const absValue = Math.abs(value).toFixed(1);
+            
+            if (Math.abs(value) < 0.05) {
+                element.textContent = `0.0${unit}`;
+                element.className = 'zero-value';
+            } else if (value > 0) {
+                element.textContent = `+${absValue}${unit}`;
+                element.className = 'pos-value';
+            } else {
+                element.textContent = `-${absValue}${unit}`;
+                element.className = 'neg-value';
+            }
+        }
+
+        // ========== 物理计算函数 ==========
+        function calculateElectricField(position) {
+            const x = position.x, y = position.y, z = position.z;
+            let field = new THREE.Vector3(0, 0, 0);
+
+            switch(currentChargeType) {
+                case 'metalSphere':
+                    const rMetalSphere = position.length();
+                    const QMetalSphere = params.metalSphere.Q;
+                    const RMetalSphere = params.metalSphere.R;
+                    if (rMetalSphere === 0) return field;
+                    if (rMetalSphere < RMetalSphere) {
+                        // 金属球内部：电场为零（静电平衡）
+                        field.set(0, 0, 0);
+                    } else {
+                        // 金属球外部：E = Q/(4πϵ₀r²) 与点电荷相同
+                        const magnitude = Math.abs(QMetalSphere) / (4 * Math.PI * EPSILON0 * rMetalSphere * rMetalSphere);
+                        const direction = (QMetalSphere >= 0) ? 1 : -1;
+                        field.copy(position).normalize().multiplyScalar(direction * magnitude);
+                    }
+                    break;
+
+                case 'metalCylinder':
+                    const rhoMetalCylinder = Math.sqrt(x * x + z * z);
+                    const lambdaMetalCylinder = params.metalCylinder.lambda;
+                    const cylRMetalCylinder = params.metalCylinder.R;
+                    if (rhoMetalCylinder === 0) return field;
+                    if (rhoMetalCylinder < cylRMetalCylinder) {
+                        // 金属圆柱体内部：电场为零（静电平衡）
+                        field.set(0, 0, 0);
+                    } else {
+                        // 金属圆柱体外部：E = λ/(2πϵ₀ρ) ∝ 1/r
+                        const magnitude = Math.abs(lambdaMetalCylinder) / (2 * Math.PI * EPSILON0 * rhoMetalCylinder);
+                        const direction = (lambdaMetalCylinder >= 0) ? 1 : -1;
+                        field.set(x / rhoMetalCylinder, 0, z / rhoMetalCylinder).multiplyScalar(direction * magnitude);
+                    }
+                    break;
+            }
+            return field;
+        }
+
+        // ========== 3D场景初始化 ==========
+        function initThreeJS() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a1a);
+            const container = document.getElementById('canvas-container');
+            camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.set(6, 4, 6);
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(renderer.domElement);
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(10, 15, 10);
+            scene.add(directionalLight);
+
+            const axesHelper = new THREE.AxesHelper(5);
+            scene.add(axesHelper);
+            const gridHelper = new THREE.GridHelper(20, 20, 0x444444, 0x222222);
+            scene.add(gridHelper);
+
+            document.getElementById('loading').style.display = 'none';
+            updateChargeObject();
+            updateFieldLines();
+            updateGaussianSurface();
+            animate();
+        }
+
+        // ========== 3D对象创建 ==========
+        function updateChargeObject() {
+            if (chargeObject) scene.remove(chargeObject);
+
+            let chargeValue = 0;
+            let objectColor = 0xFFFFFF;
+            
+            // 确定电荷值和颜色
+            switch(currentChargeType) {
+                case 'metalSphere':
+                    chargeValue = params.metalSphere.Q;
+                    objectColor = (chargeValue >= 0) ? 0xFFD700 : 0x3498db; // 金色正电荷，蓝色负电荷
+                    break;
+                case 'metalCylinder':
+                    chargeValue = params.metalCylinder.lambda;
+                    objectColor = (chargeValue >= 0) ? 0xFFD700 : 0x3498db; // 金色正电荷，蓝色负电荷
+                    break;
+            }
+
+            // 创建带电体
+            switch(currentChargeType) {
+                case 'metalSphere':
+                    const metalSphereGeometry = new THREE.SphereGeometry(params.metalSphere.R, 32, 32);
+                    const metalSphereMaterial = new THREE.MeshPhongMaterial({
+                        color: objectColor,
+                        transparent: true,
+                        opacity: 0.7, // 金属材质半透明
+                        side: THREE.DoubleSide,
+                        specular: 0x555555,
+                        shininess: 30
+                    });
+                    chargeObject = new THREE.Mesh(metalSphereGeometry, metalSphereMaterial);
+                    break;
+                    
+                case 'metalCylinder':
+                    const metalCylinderGeometry = new THREE.CylinderGeometry(
+                        params.metalCylinder.R, params.metalCylinder.R, 8, 32
+                    );
+                    const metalCylinderMaterial = new THREE.MeshPhongMaterial({
+                        color: objectColor,
+                        transparent: true,
+                        opacity: 0.7, // 金属材质半透明
+                        side: THREE.DoubleSide,
+                        specular: 0x555555,
+                        shininess: 30
+                    });
+                    chargeObject = new THREE.Mesh(metalCylinderGeometry, metalCylinderMaterial);
+                    break;
+            }
+            
+            if (chargeObject) {
+                chargeObject.castShadow = true;
+                scene.add(chargeObject);
+            }
+            updatePhysicsData();
+        }
+
+        // ========== 电场线系统 ==========
+        function updateFieldLines() {
+            // 清除旧的电场线和箭头
+            fieldLineTubes.forEach(tube => scene.remove(tube));
+            fieldLineTubes = [];
+            fieldLineArrows.forEach(arrow => scene.remove(arrow));
+            fieldLineArrows = [];
+            
+            if (!showFieldLines) return;
+
+            // 检查电荷是否接近零
+            let chargeNearZero = false;
+            switch(currentChargeType) {
+                case 'metalSphere':
+                    chargeNearZero = Math.abs(params.metalSphere.Q) < 0.05e-9;
+                    break;
+                case 'metalCylinder':
+                    chargeNearZero = Math.abs(params.metalCylinder.lambda) < 0.05e-9;
+                    break;
+            }
+            
+            if (chargeNearZero) return;
+
+            let lines = [];
+            switch(currentChargeType) {
+                case 'metalSphere':
+                    const qFactorMetalSphere = Math.abs(params.metalSphere.Q / 1e-9);
+                    const totalLinesMetalSphere = Math.max(16, Math.round(24 * qFactorMetalSphere));
+                    // 金属球：只在外部生成电场线（内部电场为零）
+                    lines = generateMetalSphereFieldLines(totalLinesMetalSphere, 4);
+                    break;
+                    
+                case 'metalCylinder':
+                    const lambdaFactorMetalCylinder = Math.abs(params.metalCylinder.lambda / 1e-9);
+                    const totalLinesMetalCylinder = Math.max(8, Math.round(12 * lambdaFactorMetalCylinder));
+                    // 金属圆柱体：只在外部生成电场线（内部电场为零）
+                    lines = generateMetalCylinderFieldLines(totalLinesMetalCylinder, 3);
+                    break;
+            }
+
+            // 根据电荷值确定基础颜色
+            const baseColor = (getCurrentChargeValue() >= 0) ? 0xf1c40f : 0x9b59b6;
+            
+            lines.forEach((points, index) => {
+                // 根据电场强度调整颜色饱和度，体现电场强度变化
+                const avgR = points.length > 0 ? 
+                    points.reduce((sum, p) => sum + p.length(), 0) / points.length : 0;
+                let intensity = 1.0;
+                
+                if (currentChargeType === 'metalSphere' && params.metalSphere.R > 0) {
+                    // 金属球：内部没有电场线，外部与球壳类似
+                    if (avgR < params.metalSphere.R) {
+                        // 内部不应该有电场线，但以防万一
+                        intensity = 0.3;
+                    } else {
+                        intensity = 1.0 - 0.3 * (avgR - params.metalSphere.R) / (4 - params.metalSphere.R);
+                    }
+                } else if (currentChargeType === 'metalCylinder' && params.metalCylinder.R > 0) {
+                    // 金属圆柱体：内部没有电场线，外部与圆柱壳类似
+                    const avgRho = points.length > 0 ? 
+                        Math.sqrt(points[0].x * points[0].x + points[0].z * points[0].z) : 0;
+                    if (avgRho < params.metalCylinder.R) {
+                        // 内部不应该有电场线，但以防万一
+                        intensity = 0.3;
+                    } else {
+                        intensity = 1.0 - 0.3 * (avgRho - params.metalCylinder.R) / (3 - params.metalCylinder.R);
+                    }
+                }
+                
+                // 创建电场线管
+                const tube = createFieldLineTube(points, baseColor, intensity);
+                scene.add(tube);
+                fieldLineTubes.push(tube);
+                
+                // 在电场线末端添加方向箭头
+                if (points.length >= 2) {
+                    const lastPoint = points[points.length - 1];
+                    const secondLastPoint = points[points.length - 2];
+                    
+                    // 计算方向
+                    const direction = new THREE.Vector3()
+                        .subVectors(lastPoint, secondLastPoint)
+                        .normalize();
+                    
+                    // 根据电荷正负调整箭头方向
+                    const chargeValue = getCurrentChargeValue();
+                    if (chargeValue < 0) {
+                        direction.multiplyScalar(-1);
+                    }
+                    
+                    // 优化：负电荷使用白色箭头，正电荷使用与电场线相同的颜色
+                    const arrowColor = (chargeValue >= 0) ? 0xf1c40f : 0xffffff;
+                    const arrow = createDirectionArrow(lastPoint, direction, arrowColor);
+                    scene.add(arrow);
+                    fieldLineArrows.push(arrow);
+                }
+            });
+        }
+        
+        // 获取当前电荷值
+        function getCurrentChargeValue() {
+            switch(currentChargeType) {
+                case 'metalSphere': return params.metalSphere.Q;
+                case 'metalCylinder': return params.metalCylinder.lambda;
+                default: return 0;
+            }
+        }
+
+        // 金属球电场线生成（只在外部生成电场线）
+        function generateMetalSphereFieldLines(numLines, maxR) {
+            const lines = [];
+            const R = params.metalSphere.R;
+            const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+
+            for (let i = 0; i < numLines; i++) {
+                const y = 1 - (i / (numLines - 1)) * 2;
+                const radius = Math.sqrt(1 - y * y);
+                const theta = goldenAngle * i;
+                const x = Math.cos(theta) * radius;
+                const z = Math.sin(theta) * radius;
+
+                const direction = new THREE.Vector3(x, y, z).normalize();
+                const points = [];
+                
+                // 金属球：只从表面开始向外生成电场线（内部电场为零）
+                for (let r = R; r <= maxR; r += 0.1 * Math.sqrt(r/R)) {
+                    points.push(direction.clone().multiplyScalar(r));
+                }
+                if (points.length > 1) lines.push(points);
+            }
+
+            return lines;
+        }
+
+        // 金属圆柱体电场线生成（只在外部生成电场线）
+        function generateMetalCylinderFieldLines(numLines, maxRho) {
+            const lines = [];
+            const R = params.metalCylinder.R;
+
+            for (let i = 0; i < numLines; i++) {
+                const phi = (i / numLines) * 2 * Math.PI;
+                for (let y of [-2, 0, 2]) {
+                    const points = [];
+                    // 从表面开始向外
+                    for (let rho = R; rho <= maxRho; rho += 0.08 * Math.sqrt(rho/R)) {
+                        points.push(new THREE.Vector3(rho * Math.cos(phi), y, rho * Math.sin(phi)));
+                    }
+                    if (points.length > 1) lines.push(points);
+                }
+            }
+
+            return lines;
+        }
+
+        // 创建电场线管
+        function createFieldLineTube(points, color, intensity = 1.0) {
+            const curve = new THREE.CatmullRomCurve3(points);
+            const tubeGeometry = new THREE.TubeGeometry(curve, points.length * 5, 0.03, 8, false);
+            
+            // 根据强度调整颜色
+            const hsl = new THREE.Color(color).getHSL({});
+            const adjustedColor = new THREE.Color().setHSL(hsl.h, hsl.s * intensity, hsl.l * (0.7 + 0.3 * intensity));
+            
+            const tubeMaterial = new THREE.MeshPhongMaterial({
+                color: adjustedColor,
+                emissive: adjustedColor,
+                emissiveIntensity: 0.2 * intensity,
+                transparent: true,
+                opacity: 0.8 * intensity
+            });
+            return new THREE.Mesh(tubeGeometry, tubeMaterial);
+        }
+        
+        // 创建方向箭头
+        function createDirectionArrow(position, direction, color) {
+            const arrowLength = (color === 0xffffff) ? 0.45 : 0.4;
+            const arrowHeadLength = (color === 0xffffff) ? 0.25 : 0.2;
+            const arrowHeadWidth = (color === 0xffffff) ? 0.15 : 0.12;
+            
+            const arrowHelper = new THREE.ArrowHelper(
+                direction,
+                position,
+                arrowLength,
+                color,
+                arrowHeadLength,
+                arrowHeadWidth
+            );
+            
+            if (arrowHelper.line && arrowHelper.cone) {
+                const glowIntensity = (color === 0xffffff) ? 1.0 : 0.8;
+                const glowMaterial = new THREE.MeshBasicMaterial({
+                    color: color,
+                    transparent: true,
+                    opacity: glowIntensity
+                });
+                arrowHelper.cone.material = glowMaterial;
+                arrowHelper.line.material = glowMaterial;
+            }
+            
+            return arrowHelper;
+        }
+
+        // ========== 高斯面系统 ==========
+        function updateGaussianSurface() {
+            // 清除旧的高斯面
+            if (gaussianSurface) {
+                scene.remove(gaussianSurface);
+                gaussianSurface = null;
+            }
+            
+            if (!showGaussian) return;
+
+            // 检查高斯面是否在带电体内部
+            const isInside = checkIfGaussianInside();
+            
+            const gaussColor = isInside ? 0xffff00 : 0x00ff00;
+            const baseOpacity = isInside ? 0.9 : 0.7;
+            const lineWidth = isInside ? 4 : 2;
+
+            switch(currentChargeType) {
+                case 'metalSphere':
+                    const gaussRMetalSphere = params.metalSphere.gaussR;
+                    const sphereGaussGeometry = new THREE.SphereGeometry(gaussRMetalSphere, 32, 32);
+                    const sphereGaussMaterial = new THREE.MeshBasicMaterial({
+                        color: gaussColor,
+                        wireframe: true,
+                        transparent: true,
+                        opacity: baseOpacity,
+                        wireframeLinewidth: lineWidth,
+                        depthTest: false
+                    });
+                    gaussianSurface = new THREE.Mesh(sphereGaussGeometry, sphereGaussMaterial);
+                    break;
+                    
+                case 'metalCylinder':
+                    const gaussRhoMetalCylinder = params.metalCylinder.gaussR;
+                    const cylinderGaussGeometry = new THREE.CylinderGeometry(
+                        gaussRhoMetalCylinder, gaussRhoMetalCylinder, 8, 32, 1, true
+                    );
+                    const cylinderGaussMaterial = new THREE.MeshBasicMaterial({
+                        color: gaussColor,
+                        wireframe: true,
+                        transparent: true,
+                        opacity: baseOpacity,
+                        side: THREE.DoubleSide,
+                        wireframeLinewidth: lineWidth,
+                        depthTest: false
+                    });
+                    gaussianSurface = new THREE.Mesh(cylinderGaussGeometry, cylinderGaussMaterial);
+                    break;
+            }
+            
+            if (gaussianSurface) {
+                gaussianSurface.renderOrder = 1000;
+                scene.add(gaussianSurface);
+            }
+        }
+
+        // 检查高斯面是否在带电体内部
+        function checkIfGaussianInside() {
+            switch(currentChargeType) {
+                case 'metalSphere':
+                    return params.metalSphere.gaussR < params.metalSphere.R;
+                case 'metalCylinder':
+                    return params.metalCylinder.gaussR < params.metalCylinder.R;
+                default:
+                    return false;
+            }
+        }
+
+        // ========== 物理数据与高斯定理验证 ==========
+        function updatePhysicsData() {
+            let flux = 0, enclosedCharge = 0, theoryValue = 0;
+            let formulaText = '';
+            const isInside = checkIfGaussianInside();
+            
+            // 显示/隐藏内部警告和信息
+            const fluxStatus = document.getElementById('fluxStatus');
+            const metalInfo = document.getElementById('metalInfo');
+            const fieldDistribution = document.getElementById('fieldDistribution');
+            
+            // 根据当前类型显示相应信息
+            metalInfo.style.display = 'block';
+            fieldDistribution.style.display = 'block';
+            
+            if (isInside) {
+                fluxStatus.style.display = 'block';
+                let gaussR = 0, R = 0;
+                switch(currentChargeType) {
+                    case 'metalSphere':
+                        gaussR = params.metalSphere.gaussR;
+                        R = params.metalSphere.R; break;
+                    case 'metalCylinder':
+                        gaussR = params.metalCylinder.gaussR;
+                        R = params.metalCylinder.R; break;
+                }
+                fluxStatus.innerHTML = `⚡ 高斯面位于带电体内部<br>
+                📏 高斯面半径: ${gaussR.toFixed(2)} m<br>
+                📏 带电体半径: ${R.toFixed(2)} m`;
+            } else {
+                fluxStatus.style.display = 'none';
+            }
+
+            switch(currentChargeType) {
+                case 'metalSphere':
+                    const QMetalSphere = params.metalSphere.Q;
+                    const gaussRMetalSphere = params.metalSphere.gaussR;
+                    if (gaussRMetalSphere >= params.metalSphere.R) {
+                        enclosedCharge = QMetalSphere;
+                        theoryValue = enclosedCharge / EPSILON0;
+                        flux = theoryValue;
+                        formulaText = `∮<sub>S</sub> <b>E</b> · d<b>S</b> = Q/ε₀ = ${flux.toExponential(3)} N·m²/C (金属球外部)`;
+                    } else {
+                        // 金属球内部：高斯面包围的电荷为零
+                        enclosedCharge = 0;
+                        theoryValue = 0;
+                        flux = 0;
+                        formulaText = `∮<sub>S</sub> <b>E</b> · d<b>S</b> = 0 (金属球内部电场为零)`;
+                    }
+                    break;
+                    
+                case 'metalCylinder':
+                    const lambdaMetalCylinder = params.metalCylinder.lambda;
+                    const lengthMetalCylinder = 8;
+                    const gaussRhoMetalCylinder = params.metalCylinder.gaussR;
+                    if (gaussRhoMetalCylinder >= params.metalCylinder.R) {
+                        enclosedCharge = lambdaMetalCylinder * lengthMetalCylinder;
+                        theoryValue = enclosedCharge / EPSILON0;
+                        flux = theoryValue;
+                        formulaText = `∮<sub>S</sub> <b>E</b> · d<b>S</b> = λL/ε₀ = ${flux.toExponential(3)} N·m²/C (金属圆柱体外部)`;
+                    } else {
+                        // 金属圆柱体内部：高斯面包围的电荷为零
+                        enclosedCharge = 0;
+                        theoryValue = 0;
+                        flux = 0;
+                        formulaText = `∮<sub>S</sub> <b>E</b> · d<b>S</b> = 0 (金属圆柱体内部电场为零)`;
+                    }
+                    break;
+            }
+
+            // 更新显示
+            document.getElementById('fluxValue').textContent = flux.toExponential(3) + " N·m²/C";
+            document.getElementById('theoryValue').textContent = theoryValue.toExponential(3) + " N·m²/C";
+            document.getElementById('gaussProofDisplay').innerHTML = formulaText;
+        }
+
+        // ========== 动画循环 ==========
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            if (gaussianSurface && showGaussian) {
+                gaussianSurface.rotation.y += 0.003;
+            }
+            renderer.render(scene, camera);
+        }
+
+        // ========== 事件监听 ==========
+        function initEventListeners() {
+            document.getElementById('chargeType').addEventListener('change', function(e) {
+                currentChargeType = e.target.value;
+                const isMetalSphere = currentChargeType === 'metalSphere';
+                const isMetalCylinder = currentChargeType === 'metalCylinder';
+                
+                // 控制主要参数面板的显示
+                document.getElementById('metalSphereControls').style.display = isMetalSphere ? 'block' : 'none';
+                document.getElementById('metalCylinderControls').style.display = isMetalCylinder ? 'block' : 'none';
+                
+                updateChargeObject();
+                updateFieldLines();
+                updateGaussianSurface();
+                updatePhysicsData();
+            });
+
+            // 金属球参数
+            document.getElementById('QMetalSphereSlider').addEventListener('input', function(e) {
+                const rawValue = parseFloat(e.target.value);
+                params.metalSphere.Q = rawValue * 1e-9;
+                
+                updateSliderStyle('QMetalSphereSlider', rawValue, 'QMetalSphereIndicator');
+                updateValueDisplay('QMetalSphereValue', rawValue);
+                
+                updateChargeObject();
+                updateFieldLines();
+                updatePhysicsData();
+            });
+
+            document.getElementById('metalSphereRSlider').addEventListener('input', function(e) {
+                params.metalSphere.R = parseFloat(e.target.value);
+                document.getElementById('metalSphereRValue').textContent = e.target.value;
+                updateChargeObject();
+                updateFieldLines();
+                updateGaussianSurface();
+                updatePhysicsData();
+            });
+
+            document.getElementById('gaussMetalSphereSlider').addEventListener('input', function(e) {
+                params.metalSphere.gaussR = parseFloat(e.target.value);
+                document.getElementById('gaussMetalSphereValue').textContent = e.target.value;
+                updateGaussianSurface();
+                updatePhysicsData();
+            });
+
+            // 金属圆柱体参数
+            document.getElementById('lambdaMetalCylinderSlider').addEventListener('input', function(e) {
+                const rawValue = parseFloat(e.target.value);
+                params.metalCylinder.lambda = rawValue * 1e-9;
+                
+                updateSliderStyle('lambdaMetalCylinderSlider', rawValue, 'lambdaMetalCylinderIndicator');
+                updateValueDisplay('lambdaMetalCylinderValue', rawValue);
+                
+                updateChargeObject();
+                updateFieldLines();
+                updatePhysicsData();
+            });
+
+            document.getElementById('metalCylinderRSlider').addEventListener('input', function(e) {
+                params.metalCylinder.R = parseFloat(e.target.value);
+                document.getElementById('metalCylinderRValue').textContent = e.target.value;
+                updateChargeObject();
+                updateFieldLines();
+                updateGaussianSurface();
+                updatePhysicsData();
+            });
+
+            document.getElementById('gaussMetalCylinderSlider').addEventListener('input', function(e) {
+                params.metalCylinder.gaussR = parseFloat(e.target.value);
+                document.getElementById('gaussMetalCylinderValue').textContent = e.target.value;
+                updateGaussianSurface();
+                updatePhysicsData();
+            });
+
+            // 控制按钮
+            document.getElementById('resetView').addEventListener('click', function() {
+                controls.reset();
+                camera.position.set(6, 4, 6);
+            });
+            
+            document.getElementById('toggleFieldLines').addEventListener('click', function() {
+                showFieldLines = !showFieldLines;
+                document.getElementById('fieldLineStatus').textContent = showFieldLines ? '显示' : '隐藏';
+                updateFieldLines();
+            });
+            
+            document.getElementById('toggleGaussian').addEventListener('click', function() {
+                showGaussian = !showGaussian;
+                document.getElementById('gaussianStatus').textContent = showGaussian ? '显示' : '隐藏';
+                updateGaussianSurface();
+            });
+
+            window.addEventListener('resize', function() {
+                const container = document.getElementById('canvas-container');
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            });
+        }
+
+        // ========== 初始化 ==========
+        function init() {
+            initThreeJS();
+            initEventListeners();
+            
+            // 初始更新滑块样式
+            updateSliderStyle('QMetalSphereSlider', 1, 'QMetalSphereIndicator');
+            updateSliderStyle('lambdaMetalCylinderSlider', 1, 'lambdaMetalCylinderIndicator');
+            
+            updatePhysicsData();
+            document.getElementById('metalSphereControls').style.display = 'block';
+        }
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
